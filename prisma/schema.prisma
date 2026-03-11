@@ -1,0 +1,282 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "sqlite"
+  url      = env("DATABASE_URL")
+}
+
+model Category {
+  id             Int        @id @default(autoincrement())
+  name           String
+  iconName       String?
+  description    String?
+  parentId       Int?
+  parent         Category?  @relation("SubCategories", fields: [parentId], references: [id])
+  children       Category[] @relation("SubCategories")
+  shopItems      ShopItem[]
+}
+
+model ShopItem {
+  id                       Int              @id @default(autoincrement())
+  price                    Float
+  name                     String
+  description              String?
+  features                 String           // JSON-Array als String gespeichert
+  imageName                String
+  maxQuantity              Int
+  quantityPercentDelimeter Int
+  isNew                    Boolean          @default(false)
+  isHot                    Boolean          @default(false)
+  isTombolaOnly            Boolean          @default(false)
+  drVoucherAmount          Int?
+  categoryId               Int?
+  category                 Category?        @relation(fields: [categoryId], references: [id])
+  tombolaItems             TombolaItem[]
+  purchaseItems            PurchaseItem[]
+  purchaseRewards          PurchaseReward[]
+  dailyDeals               DailyDeal[]
+}
+
+model User {
+  id             Int           @id @default(autoincrement())
+  username       String        @unique
+  isAdmin        Boolean       @default(false)
+  drBalance      Float         @default(0)
+  tombolaTickets Int           @default(3)
+  yabbieCoins    Int           @default(0)
+  createdAt      DateTime      @default(now())
+  purchases           Purchase[]
+  tombolaSpins        TombolaSpin[]
+  accessCode          AccessCode?
+  dailyDealClaims     DailyDealClaim[]
+  loginStreak         LoginStreak?
+  metinHunts          MetinHunt[]
+  playerArmor         PlayerArmor?
+  dailyArmorClaims    DailyArmorClaim[]
+  extraHuntPurchases  ExtraHuntPurchase[]
+  jackpotEntries       JackpotEntry[]
+  jackpotsWon          Jackpot[]
+  jackpotMissionClaims   JackpotMissionClaim[]
+  jackpotMissionOffsets  JackpotMissionOffset[]
+  jackpotResultAcks      JackpotResultAck[]
+  jackpotBuffs           JackpotBuff[]
+}
+
+model MetinHunt {
+  id         Int      @id @default(autoincrement())
+  userId     Int
+  user       User     @relation(fields: [userId], references: [id])
+  metinType  String   // 'feuer' | 'eis' | 'donner'
+  lootType   String   @default("nothing") // 'nothing' | 'tickets' | 'coins' | 'dr'
+  lootAmount Int      @default(0)
+  huntDate   String   // YYYY-MM-DD
+  success    Boolean  @default(false)
+  isPaid     Boolean  @default(false)
+  combatLog  String?  // JSON-Array von CombatRound[]
+  createdAt  DateTime @default(now())
+}
+
+model ExtraHuntPurchase {
+  id           Int      @id @default(autoincrement())
+  userId       Int
+  user         User     @relation(fields: [userId], references: [id])
+  purchaseDate String   // YYYY-MM-DD
+  cost         Int      // bezahlte Yabbie-Münzen
+  createdAt    DateTime @default(now())
+}
+
+model PlayerArmor {
+  id             Int     @id @default(autoincrement())
+  userId         Int     @unique
+  user           User    @relation(fields: [userId], references: [id])
+  slot0Type      String? // 'fire'|'ice'|'lightning'|'dark'|'poison'|null
+  slot0Value     Int     @default(0)
+  slot1Type      String?
+  slot1Value     Int     @default(0)
+  slot2Type      String?
+  slot2Value     Int     @default(0)
+  slot3Type      String?
+  slot3Value     Int     @default(0)
+  bonusAdders    Int     @default(0)
+  bonusSwitchers Int     @default(0)
+}
+
+model DailyArmorClaim {
+  id        Int    @id @default(autoincrement())
+  userId    Int
+  user      User   @relation(fields: [userId], references: [id])
+  claimDate String // YYYY-MM-DD
+
+  @@unique([userId, claimDate])
+}
+
+model AccessCode {
+  id        Int      @id @default(autoincrement())
+  code      String   @unique
+  isAdmin   Boolean  @default(false)
+  userId    Int?     @unique
+  user      User?    @relation(fields: [userId], references: [id])
+  createdAt DateTime @default(now())
+}
+
+model Purchase {
+  id               Int              @id @default(autoincrement())
+  userId           Int
+  user             User             @relation(fields: [userId], references: [id])
+  totalYabbieCoins Int
+  totalDR          Float            @default(0)
+  createdAt        DateTime         @default(now())
+  items            PurchaseItem[]
+  rewards          PurchaseReward[]
+}
+
+model PurchaseItem {
+  id         Int      @id @default(autoincrement())
+  purchaseId Int
+  purchase   Purchase @relation(fields: [purchaseId], references: [id])
+  shopItemId Int
+  shopItem   ShopItem @relation(fields: [shopItemId], references: [id])
+  quantity   Int
+  addedAt    DateTime
+}
+
+model PurchaseReward {
+  id          Int       @id @default(autoincrement())
+  purchaseId  Int
+  purchase    Purchase  @relation(fields: [purchaseId], references: [id])
+  type        String    // 'item' | 'dr_voucher' | 'tombola_ticket' | 'yabbie_coins'
+  amount      Int?
+  description String
+  shopItemId  Int?
+  shopItem    ShopItem? @relation(fields: [shopItemId], references: [id])
+}
+
+model TombolaItem {
+  id          Int           @id @default(autoincrement())
+  tier        Int           // 1, 2 oder 3
+  shopItemId  Int?
+  shopItem    ShopItem?     @relation(fields: [shopItemId], references: [id])
+  weight      Int
+  isPenalty   Boolean       @default(false)
+  penaltyText String?
+  spins       TombolaSpin[]
+}
+
+model TombolaSpin {
+  id            Int         @id @default(autoincrement())
+  userId        Int
+  user          User        @relation(fields: [userId], references: [id])
+  tier          Int
+  tombolaItemId Int
+  tombolaItem   TombolaItem @relation(fields: [tombolaItemId], references: [id])
+  createdAt     DateTime    @default(now())
+}
+
+model LoginStreak {
+  id              Int     @id @default(autoincrement())
+  userId          Int     @unique
+  user            User    @relation(fields: [userId], references: [id])
+  currentStreak   Int     @default(0)
+  longestStreak   Int     @default(0)
+  lastClaimedDate String?
+}
+
+model DailyDeal {
+  id               Int               @id @default(autoincrement())
+  date             String            @unique
+  shopItemId       Int
+  shopItem         ShopItem          @relation(fields: [shopItemId], references: [id])
+  bonusYabbieCoins Int
+  createdAt        DateTime          @default(now())
+  claims           DailyDealClaim[]
+}
+
+model DailyDealClaim {
+  id          Int       @id @default(autoincrement())
+  dailyDealId Int
+  dailyDeal   DailyDeal @relation(fields: [dailyDealId], references: [id])
+  userId      Int
+  user        User      @relation(fields: [userId], references: [id])
+  createdAt   DateTime  @default(now())
+
+  @@unique([dailyDealId, userId])
+}
+
+model JackpotMissionClaim {
+  id          Int      @id @default(autoincrement())
+  userId      Int
+  user        User     @relation(fields: [userId], references: [id])
+  claimDate   String   // YYYY-MM-DD
+  missionType String   // 'hunt' | 'tombola' | 'shop' | 'bonus'
+  createdAt   DateTime @default(now())
+
+  @@unique([userId, claimDate, missionType])
+}
+
+model JackpotResultAck {
+  id        Int      @id @default(autoincrement())
+  userId    Int
+  user      User     @relation(fields: [userId], references: [id])
+  jackpotId Int
+  jackpot   Jackpot  @relation(fields: [jackpotId], references: [id])
+  createdAt DateTime @default(now())
+
+  @@unique([userId, jackpotId])
+}
+
+model JackpotMissionOffset {
+  id          Int    @id @default(autoincrement())
+  userId      Int
+  user        User   @relation(fields: [userId], references: [id])
+  offsetDate  String // YYYY-MM-DD
+  missionType String // 'hunt' | 'tombola' | 'shop'
+  offsetValue Float  @default(0)
+
+  @@unique([userId, offsetDate, missionType])
+}
+
+model GlobalSetting {
+  key   String @id
+  value String
+}
+
+model Jackpot {
+  id         Int            @id @default(autoincrement())
+  weekNumber Int
+  year       Int
+  pool       Float          @default(0)
+  status     String         @default("active") // 'active' | 'drawn' | 'pending'
+  winnerId   Int?
+  winner     User?          @relation(fields: [winnerId], references: [id])
+  drawnAt    DateTime?
+  createdAt  DateTime       @default(now())
+  updatedAt  DateTime       @updatedAt
+  entries    JackpotEntry[]
+  resultAcks JackpotResultAck[]
+  buffs      JackpotBuff[]
+}
+
+model JackpotBuff {
+  id         Int      @id @default(autoincrement())
+  userId     Int
+  user       User     @relation(fields: [userId], references: [id])
+  jackpotId  Int
+  jackpot    Jackpot  @relation(fields: [jackpotId], references: [id])
+  validDate  String   // YYYY-MM-DD – gültig an diesem Tag
+  createdAt  DateTime @default(now())
+
+  @@unique([userId, jackpotId])
+}
+
+model JackpotEntry {
+  id         Int     @id @default(autoincrement())
+  jackpotId  Int
+  jackpot    Jackpot @relation(fields: [jackpotId], references: [id])
+  userId     Int
+  user       User    @relation(fields: [userId], references: [id])
+  tickets    Int     @default(0)
+
+  @@unique([jackpotId, userId])
+}
